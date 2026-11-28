@@ -27,11 +27,11 @@ On the sign-in page, click **Alice**, **Bob** or **Carol** under "Reviewing? Use
 | **Sign-in** | Passwordless email OTP (6 digits, valid for 10 minutes, single use, 5 attempts). Signing up and logging in are the same flow, and the user is asked for their name on first sign-in. Emails are sent through Gmail SMTP using Nodemailer, with branded HTML templates and plain-text fallbacks. |
 | **Documents** | Create, rename (inline title), edit, delete (owner only), search, sort, and grid or list view. Each card shows a live preview of the content. |
 | **Editor** | Title / Heading / Subheading, bold, italic, underline, strikethrough, highlight, links, left/center/right alignment, bulleted and numbered lists, quotes, undo/redo, clear formatting, markdown shortcuts, word count. |
-| **Pages & PDF** | On desktop the editor shows **A4 pages** with gaps and page numbers; a paragraph or list item that won't fit moves to the next page, and headings stay with the text under them. Phones are pageless (like Docs' mobile app). **PDF** in the header downloads an A4 PDF with real, selectable text and page numbers, named after the document (no print dialog). |
+| **Pages & downloads** | On desktop the editor shows **A4 pages** with page numbers; a block that won't fit moves to the next page and headings stay with their text. Phones are pageless. **Download → PDF** gives an A4 PDF with selectable text and page numbers; **Download → Word** gives a .docx with native headings, lists, links and formatting. Both are named after the document. |
 | **Saving** | Autosaves about 0.8 s after you stop typing, with a live status ("Edited", "Saving…", "Saved 2m ago"). `Ctrl/Cmd+S` saves immediately, and you're warned before leaving with unsaved changes. If someone else saved in the meantime, you get a **409 conflict** message instead of silently overwriting their work. |
 | **File import** | **`.txt`, `.md`, `.docx` up to 2 MB** become new editable documents, keeping headings, emphasis and lists. Use the button or **drag and drop a file anywhere on the dashboard**. |
 | **Sharing** | Invite **any email** as Can edit or Can view. People without an account get an invite email, and an account is created when they first sign in (shown as "Invited" until then). You can change roles or remove people. **General access:** Restricted, or Anyone with the link (view or edit, sign-in required). The dashboard separates **Owned by me** from **Shared with me**. |
-| **Security** | Access checks run on the server for every request: 403 for the wrong role, 404 when you have no access. All stored HTML is sanitized. Rate limiting is backed by MongoDB. The session cookie is httpOnly and signed. OTPs are stored as HMACs, never as plain codes. Post-login redirects are checked to prevent open redirects. |
+| **Security** | Every access rule is enforced on the server (403 wrong role, 404 no access). CSRF protection: cross-site `Origin` is rejected on writes and bodies must be JSON. Same-origin-only post-login redirects. Sanitized HTML everywhere. OTPs stored as HMACs, single-use, attempt limit enforced atomically (parallel guesses can't bypass it). MongoDB-backed rate limits (IPv6 grouped by /64) plus per-sender, per-recipient and global daily email budgets. Demo accounts can't send email or be renamed. .docx zip-bomb guard. Security headers (frame-deny, nosniff, HSTS, referrer and permissions policy). |
 | **UI** | An original design system (warm "paper" palette with an iris-to-coral gradient, Plus Jakarta Sans and Fraunces fonts). Fully responsive: on mobile, the share dialog becomes a bottom sheet, the toolbar scrolls sideways, and creating documents uses a floating button. |
 
 **Supported upload types:** `.txt`, `.md` / `.markdown`, `.docx`. Other files (PDF, images, `.doc`) are rejected with a clear message. Images inside `.docx` files are dropped.
@@ -66,9 +66,9 @@ The app runs **with an empty `.env`**:
 ## Tests
 
 ```bash
-npm test            # 28 unit/integration tests against a real in-memory MongoDB (~10 s)
+npm test            # 39 unit/integration tests against a real in-memory MongoDB (~12 s)
 npm run smoke       # 52 API checks against a running server (add a URL to test the live app)
-npm run e2e         # 41 browser checks that click through the real UI in Chrome (dev server running)
+npm run e2e         # 43 browser checks that click through the real UI in Chrome (dev server running)
 npm run typecheck
 npm run lint
 ```

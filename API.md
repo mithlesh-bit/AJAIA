@@ -9,6 +9,8 @@ All endpoints are Next.js Route Handlers running on the Node.js runtime, under `
 | Status | Meaning |
 |---|---|
 | 400 | Validation failed, wrong or expired code, malformed JSON |
+| 403 (CSRF) | A state-changing request came from another site's `Origin` |
+| 415 | Body isn't `application/json` (all JSON endpoints require it; this blocks form-based CSRF) |
 | 401 | Not signed in |
 | 403 | Signed in, but your role doesn't allow this (for example, a viewer editing) |
 | 404 | Not found, **or you have no access**. This is deliberate, so document IDs can't be probed. |
@@ -32,6 +34,9 @@ Limits use fixed windows stored in MongoDB (`rate_limits` collection with a TTL 
 | Import file | user | 20 per 10 min |
 | Save (PATCH) | user | 180 per min (autosave runs about once a second at most) |
 | Sharing changes (invite, revoke, link) | user | 30 per 10 min |
+| Invitation emails | sender | 25 per day |
+| Invitation emails | recipient | 3 per day |
+| All emails (codes + invitations) | whole app | 400 per day |
 
 ---
 
@@ -46,7 +51,7 @@ Sign-up and log-in are the same flow. Request a code, then verify it. A new emai
 → `200 { "sent": true, "demo": false, "cooldown": 60 }`
 
 Emails a 6-digit code that is valid for 10 minutes. Only an HMAC of the code is stored. Requesting a new code invalidates the previous one.
-For the seeded demo accounts (`*@ajaia.test`), no email is sent and the response has `"demo": true`. Their code is always `123456`.
+For the seeded demo accounts (`*@ajaia.test`), no email is sent and the response has `"demo": true`. Their code is always `123456`. Demo accounts can't be renamed and never send invitation emails (anyone can sign in as them).
 Errors: 400 (invalid email), 429 (rate limit or cooldown), 502 (email couldn't be sent).
 
 ### `POST /api/auth/otp/verify`
