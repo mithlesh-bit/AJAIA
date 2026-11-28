@@ -111,7 +111,7 @@ try {
 
   console.log("\nCreate, rename, write");
   await click(aria("New document", "button"));
-  await page.waitForFunction(() => location.pathname.startsWith("/docs/"), { timeout: 20000 });
+  await page.waitForFunction(() => /^\/docs\/[0-9a-f]{24}$/.test(location.pathname), { timeout: 20000 });
   const docUrl = page.url();
   await page.waitForSelector(".ProseMirror");
   await page.click('input[aria-label="Document title"]');
@@ -314,7 +314,7 @@ try {
   writeFileSync(md, "# Imported Heading\n\nSome **bold** text\n\n- one\n- two\n");
   const input = await page.$('input[type=file]');
   await input.uploadFile(md);
-  await page.waitForFunction(() => location.pathname.startsWith("/docs/"), { timeout: 20000 });
+  await page.waitForFunction(() => /^\/docs\/[0-9a-f]{24}$/.test(location.pathname), { timeout: 20000 });
   await page.waitForSelector(".ProseMirror");
   check("import .md → new doc", /<h1>Imported Heading<\/h1>/.test(await editorHtml()));
   await page.goto(`${BASE}/`, { waitUntil: "networkidle2" });

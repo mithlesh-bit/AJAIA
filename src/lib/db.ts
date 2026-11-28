@@ -27,7 +27,8 @@ export function connectDb(): Promise<typeof mongoose> {
       dbName: process.env.MONGODB_DB || "ajaia_docs",
       serverSelectionTimeoutMS: 10_000,
     });
-    await ensureSeedUsers();
+    // Make sure the demo accounts exist, without making this request wait for it.
+    ensureSeedUsers().catch((err) => console.error("[db] seeding demo users failed", err));
     return conn;
   })().catch((err) => {
     cache.promise = null; // allow a retry on the next request

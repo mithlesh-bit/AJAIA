@@ -17,21 +17,36 @@ export function sessionSecret(): string {
 
 const key = () => new TextEncoder().encode(sessionSecret());
 
-export async function signSession(userId: string): Promise<string> {
-  return new SignJWT({})
+export interface SessionClaims {
+  sub: string;
+  name: string;
+  email: string;
+}
+
+/**
+ * The token carries the user's id, name and email, so pages and API calls don't need a
+ * database round trip just to know who is signed in. It is re-issued when the name changes.
+ */
+export async function signSession(user: { id: string; name: string; email: string }): Promise<string> {
+  return new SignJWT({ name: user.name, email: user.email })
     .setProtectedHeader({ alg: "HS256" })
-    .setSubject(userId)
+    .setSubject(user.id)
     .setIssuedAt()
     .setExpirationTime(`${SESSION_MAX_AGE}s`)
     .sign(key());
 }
 
-/** Returns the user id from a valid token, or null for missing/expired/tampered tokens. */
-export async function verifySession(token: string | undefined): Promise<string | null> {
+/** Returns the session claims from a valid token, or null for missing/expired/tampered tokens. */
+export async function verifySession(token: string | undefined): Promise<Partial<SessionClaims> & { sub: string } | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"] });
-    return payload.sub ?? null;
+    if (!payload.sub) return null;
+    return {
+      sub: payload.sub,
+      name: typeof payload.name === "string" ? payload.name : undefined,
+      email: typeof payload.email === "string" ? payload.email : undefined,
+    };
   } catch {
     return null;
   }

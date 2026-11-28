@@ -27,12 +27,13 @@ const FILTERS: { id: Filter; label: string; short: string; icon: IconName }[] = 
   { id: "shared", label: "Shared with me", short: "Shared", icon: "users" },
 ];
 
-export function Dashboard({ user }: { user: PublicUser }) {
+export function Dashboard({ user, initialLists }: { user: PublicUser; initialLists: Lists | null }) {
   const router = useRouter();
   const toast = useToast();
   const hydrated = useHydrated();
   const fileInput = useRef<HTMLInputElement>(null);
-  const [lists, setLists] = useState<Lists | null>(null);
+  // Rendered with server data, so the list shows immediately; refreshed quietly on mount.
+  const [lists, setLists] = useState<Lists | null>(initialLists);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("recent");
@@ -82,15 +83,11 @@ export function Dashboard({ user }: { user: PublicUser }) {
     );
   }, [lists, filter, query, sort]);
 
-  async function createDoc() {
+  // One hop: /docs/new creates the doc on the server and redirects into it, while the
+  // editor skeleton shows instantly.
+  function createDoc() {
     setBusy("create");
-    try {
-      const doc = await api<DocumentDetail>("/api/documents", { method: "POST", body: JSON.stringify({}) });
-      router.push(`/docs/${doc.id}`);
-    } catch (err) {
-      toast((err as Error).message, "error");
-      setBusy(null);
-    }
+    router.push("/docs/new");
   }
 
   async function importFile(file: File) {

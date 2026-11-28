@@ -16,6 +16,7 @@ export const POST = handler(async (request: Request) => {
   const user = await verifyOtp(email, code, clientIp(request));
 
   const res = NextResponse.json({ user: toPublicUser(user), needsName: !user.name?.trim() });
-  res.cookies.set(SESSION_COOKIE, await signSession(String(user._id)), sessionCookieOptions);
+  const session = await signSession({ id: String(user._id), name: user.name ?? "", email: user.email });
+  res.cookies.set(SESSION_COOKIE, session, sessionCookieOptions);
   return res;
 });
