@@ -207,7 +207,15 @@ export function DocumentEditor({ initialDoc, user }: { initialDoc: DocumentDetai
               value={title}
               onChange={(e) => onTitleChange(e.target.value)}
               onBlur={onTitleBlur}
-              onKeyDown={(e) => e.key === "Enter" && (e.currentTarget.blur(), editor?.commands.focus())}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || !editor) return;
+                // Enter moves into the body, like Docs. Focus the editor directly (the title's
+                // blur, and with it the title save, happens as a result); TipTap's focus command
+                // defers to the next frame and lost the first keystrokes in production.
+                e.preventDefault();
+                editor.view.focus();
+                editor.commands.setTextSelection(1);
+              }}
               readOnly={!editable}
               maxLength={200}
               aria-label="Document title"
