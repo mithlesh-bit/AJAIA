@@ -62,11 +62,15 @@ async function main() {
   console.log("Pages");
   const anon = client();
   const home = await anon("GET", "/");
-  check("GET / redirects signed-out users to /login", [302, 303, 307, 308].includes(home.status) && /\/login/.test(home.headers.get("location") || ""), `(${home.status})`);
+  // With loading skeletons the page streams, so the redirect may be in-page (meta refresh) instead of a 3xx.
+  const redirectsTo = (res, re) =>
+    ([302, 303, 307, 308].includes(res.status) && re.test(res.headers.get("location") || "")) ||
+    re.test(res.text.match(/http-equiv="refresh" content="\d+;url=([^"]+)"/)?.[1] ?? "");
+  check("GET / redirects signed-out users to /login", redirectsTo(home, /\/login/), `(${home.status})`);
   const login = await anon("GET", "/login");
   check("GET /login renders", login.status === 200 && login.text.includes("Ajaia"));
   const deep = await anon("GET", "/docs/000000000000000000000000");
-  check("doc link while signed out -> /login?next=", /\/login\?next=%2Fdocs%2F/.test(deep.headers.get("location") || ""), deep.headers.get("location"));
+  check("doc link while signed out -> /login?next=", redirectsTo(deep, /\/login\?next=%2Fdocs%2F/), `(${deep.status})`);
 
   console.log("\nAuth and validation");
   check("API without session -> 401", (await anon("GET", "/api/documents")).status === 401);
