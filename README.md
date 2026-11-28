@@ -1,36 +1,110 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Ajaia Docs
 
-## Getting Started
+**Write together, beautifully.** Ajaia Docs is a lightweight collaborative document editor. You can create and format documents, import files, and share them by email or by link, as an **editor** or a **viewer**. Sign-in is passwordless, using a one-time code sent by email.
 
-First, run the development server:
+**Live app:** _add Vercel URL here_ · **Walkthrough video:** see [`VIDEO_URL.txt`](VIDEO_URL.txt) · **API:** [`API.md`](API.md)
+
+## Reviewing in 2 minutes
+
+On the sign-in page, click **Alice**, **Bob** or **Carol** under "Reviewing? Use a demo account". This signs you in with one click, with no inbox needed. Demo accounts always use the code **`123456`**.
+
+| Demo account | Email |
+|---|---|
+| Alice Sharma | `alice@ajaia.test` |
+| Bob Mehta | `bob@ajaia.test` |
+| Carol Iyer | `carol@ajaia.test` |
+
+1. **As Alice:** create a document. Try the toolbar: a heading, bold, underline, highlight, alignment and lists. It autosaves.
+2. Click **Share**, invite `bob@ajaia.test` as **Can view**, and set General access to **Anyone with the link**. Click **Copy link**.
+3. **As Bob** (open the avatar menu and choose Sign out): the document appears under **Shared with me** with a "View only" badge. It opens read-only.
+4. **As Carol:** open the copied link. Carol gets view access through the link, and the document now appears in her list.
+5. **Real email:** sign in with your own email address. You'll receive a code. Then share a document with another real address, and that person receives a branded invite email.
+
+## Features
+
+| Area | What works |
+|---|---|
+| **Sign-in** | Passwordless email OTP (6 digits, valid for 10 minutes, single use, 5 attempts). Signing up and logging in are the same flow, and the user is asked for their name on first sign-in. Emails are sent through Gmail SMTP using Nodemailer, with branded HTML templates and plain-text fallbacks. |
+| **Documents** | Create, rename (inline title), edit, delete (owner only), search, sort, and grid or list view. Each card shows a live preview of the content. |
+| **Editor** | Title / Heading / Subheading, bold, italic, underline, strikethrough, highlight, links, left/center/right alignment, bulleted and numbered lists, quotes, undo/redo, clear formatting, markdown shortcuts, word count. |
+| **Print / PDF** | The editor is *pageless* on screen (like the pageless mode in Docs). **Print / PDF** in the header, or `Ctrl+P`, lays the document out on **A4 pages** with margins, a title block and **page numbers (“2 / 12”)**. Choose “Save as PDF” to download it; the file is named after the document. |
+| **Saving** | Autosaves about 0.8 s after you stop typing, with a live status ("Edited", "Saving…", "Saved 2m ago"). `Ctrl/Cmd+S` saves immediately, and you're warned before leaving with unsaved changes. If someone else saved in the meantime, you get a **409 conflict** message instead of silently overwriting their work. |
+| **File import** | **`.txt`, `.md`, `.docx` up to 2 MB** become new editable documents, keeping headings, emphasis and lists. Use the button or **drag and drop a file anywhere on the dashboard**. |
+| **Sharing** | Invite **any email** as Can edit or Can view. People without an account get an invite email, and an account is created when they first sign in (shown as "Invited" until then). You can change roles or remove people. **General access:** Restricted, or Anyone with the link (view or edit, sign-in required). The dashboard separates **Owned by me** from **Shared with me**. |
+| **Security** | Access checks run on the server for every request: 403 for the wrong role, 404 when you have no access. All stored HTML is sanitized. Rate limiting is backed by MongoDB. The session cookie is httpOnly and signed. OTPs are stored as HMACs, never as plain codes. Post-login redirects are checked to prevent open redirects. |
+| **UI** | An original design system (warm "paper" palette with an iris-to-coral gradient, Plus Jakarta Sans and Fraunces fonts). Fully responsive: on mobile, the share dialog becomes a bottom sheet, the toolbar scrolls sideways, and creating documents uses a floating button. |
+
+**Supported upload types:** `.txt`, `.md` / `.markdown`, `.docx`. Other files (PDF, images, `.doc`) are rejected with a clear message. Images inside `.docx` files are dropped.
+
+## Tech stack
+
+Next.js 16 (App Router, API routes on the Node.js runtime) · React 19 · TypeScript · TipTap 3 · MongoDB + Mongoose · Nodemailer (Gmail SMTP) · Tailwind CSS 4 · zod · Vitest.
+
+## Run locally
+
+Requirements: **Node.js 20+** and npm.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env
+npm run dev                 # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The app runs **with an empty `.env`**:
+- With no `MONGODB_URI`, an in-memory MongoDB starts automatically. Data resets when the server restarts.
+- With no Gmail credentials, emails (OTP codes and invites) are **printed to the server console** instead of being sent.
+- Demo accounts (code `123456`) work either way.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variable | Needed for | Notes |
+|---|---|---|
+| `MONGODB_URI` | Production | MongoDB Atlas free M0 works. The app uses the database `ajaia_docs` (override with `MONGODB_DB`). |
+| `SESSION_SECRET` | Production | 32+ random characters. Signs sessions and keys the OTP hashes. |
+| `GMAIL_USER` | Real emails | The Gmail address that sends mail. |
+| `GMAIL_APP_PASSWORD` | Real emails | A Google **App password** (Google Account → Security → 2-Step Verification → App passwords). This is not your normal Gmail password. |
+| `APP_URL` | Optional | Base URL for links in emails. Defaults to the request's origin. |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Tests
 
-## Learn More
+```bash
+npm test            # 28 tests, about 10 s, against a real in-memory MongoDB
+npm run typecheck
+npm run lint
+```
 
-To learn more about Next.js, take a look at the following resources:
+| Suite | Covers |
+|---|---|
+| `tests/auth.test.ts` | The OTP lifecycle (only the hash is stored, single use, attempt limit, resend cooldown), the same account on re-login, demo accounts, rate-limit 429s with Retry-After, and escaping in email templates |
+| `tests/documents.test.ts` | Create, edit and reopen with formatting; the 409 conflict; XSS sanitization; the full owner/editor/viewer/stranger matrix; sharing to a brand-new email; revoking access; link access (grant, list after first visit, turn off, direct share wins) |
+| `tests/import.test.ts` | `.txt`, `.md` and `.docx` conversion (the `.docx` is generated in the test), script stripping, rejection of wrong, empty, oversized or fake files |
+| `tests/access.test.ts` | The pure role and permission rules, including link precedence |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The first run downloads a MongoDB binary (about 100 MB) for `mongodb-memory-server`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Deploy (Vercel + MongoDB Atlas + Gmail, all free)
 
-## Deploy on Vercel
+1. **MongoDB Atlas:** create a free M0 cluster. Create a database user that has access **only** to the `ajaia_docs` database. Under Network Access, allow `0.0.0.0/0`, because Vercel's IP addresses aren't fixed.
+2. **Vercel:** import the repository (Next.js is detected automatically). Add `MONGODB_URI`, `SESSION_SECRET`, `GMAIL_USER` and `GMAIL_APP_PASSWORD`, then deploy.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Project structure
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+src/
+  app/
+    api/auth/…           OTP request/verify, me, logout
+    api/documents/…      CRUD, import, shares, link access
+    login/  docs/[id]/   pages (server components check the session, then hand off to client UI)
+  components/            AuthScreen, Dashboard, DocumentEditor, Toolbar, ShareDialog, ui kit, icons, toasts
+  lib/
+    access.ts            pure permission rules (owner > direct share > link)
+    documents.ts         document service: every read and write, plus access checks
+    otp.ts               passwordless sign-in
+    rateLimit.ts         MongoDB-backed rate limiter
+    mailer.ts emails.ts  Nodemailer transport and HTML email templates
+    import.ts sanitize.ts  file import to sanitized HTML
+    auth.ts session.ts   session cookie (JWT) and the current user
+    db.ts models.ts seed.ts  Mongo connection, schemas, demo users
+    validation.ts        zod schemas for every request body
+tests/                   Vitest suites and helpers
+```
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions, [API.md](API.md) for every endpoint, and [AI_WORKFLOW.md](AI_WORKFLOW.md) for how AI tools were used.

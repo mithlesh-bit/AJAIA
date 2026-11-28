@@ -1,26 +1,186 @@
 @import "tailwindcss";
 
+/*
+ * Ajaia Docs design tokens. Light-only on purpose: documents are "paper".
+ * Brand: iris violet -> orchid -> coral gradient on a warm paper canvas.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --canvas: #f6f5f2;
+  --surface: #ffffff;
+  --surface-2: #faf9f7;
+  --ink: #17161c;
+  --ink-2: #44424d;
+  --muted: #6e6b78;
+  --faint: #a3a0ad;
+  --line: #e9e6ef;
+  --line-strong: #d9d5e2;
+  --brand: #5b4fe9;
+  --brand-600: #4b3fd6;
+  --brand-50: #f3f1fe;
+  --brand-100: #e6e2fd;
+  --coral: #f26b5b;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-brand: var(--brand);
+  --color-brand-600: var(--brand-600);
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-coral: var(--coral);
+  --font-sans: var(--font-jakarta);
+  --font-serif: var(--font-fraunces);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --shadow-card: 0 1px 2px rgb(23 22 28 / 0.04), 0 4px 16px -4px rgb(23 22 28 / 0.08);
+  --shadow-float: 0 2px 6px rgb(23 22 28 / 0.06), 0 16px 40px -12px rgb(40 30 120 / 0.22);
+  --animate-fade-up: fade-up 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-sheet-up: sheet-up 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-fade-in: fade-in 0.2s ease-out both;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
 }
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+html { -webkit-tap-highlight-color: transparent; }
+
+/* Never scroll sideways on phones. `clip` (unlike `hidden`) keeps position: sticky working. */
+html, body { overflow-x: clip; max-width: 100%; }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+}
+
+.brand-gradient { background-image: linear-gradient(135deg, #5b4fe9 0%, #a64be0 55%, #f26b5b 100%); }
+.brand-text {
+  background-image: linear-gradient(120deg, #5b4fe9, #a64be0 55%, #f26b5b);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* ---------- Document content (editor + read-only view) ---------- */
+.doc-content {
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--ink);
+  outline: none;
+  min-height: 55vh;
+  overflow-wrap: anywhere; /* long URLs / words wrap instead of widening the page */
+}
+.doc-content img, .doc-content table { max-width: 100%; }
+.doc-content > * + * { margin-top: 0.8em; }
+.doc-content h1, .doc-content h2, .doc-content h3 {
+  font-family: var(--font-fraunces), Georgia, serif;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.doc-content h1 { font-size: 2.1em; font-weight: 650; line-height: 1.2; margin-top: 1.1em; }
+.doc-content h2 { font-size: 1.55em; font-weight: 600; line-height: 1.28; margin-top: 1.05em; }
+.doc-content h3 { font-size: 1.22em; font-weight: 600; line-height: 1.35; margin-top: 1em; }
+.doc-content > :first-child { margin-top: 0; }
+.doc-content ul { list-style: disc; padding-left: 1.5em; }
+.doc-content ol { list-style: decimal; padding-left: 1.5em; }
+.doc-content li::marker { color: var(--brand); }
+.doc-content li > p { margin: 0; }
+/* Spacing must not depend on siblings (`li + li`): page-break spacers sit between items. */
+.doc-content li { padding-top: 0.2em; }
+.doc-content blockquote {
+  border-left: 3px solid var(--brand-100);
+  background: var(--brand-50);
+  border-radius: 0 10px 10px 0;
+  padding: 0.6em 1em;
+  color: var(--ink-2);
+}
+.doc-content mark { background: #ffe8a3; color: inherit; border-radius: 3px; padding: 0 0.12em; }
+.doc-content code { font-family: var(--font-mono); font-size: 0.88em; background: #f1eff6; padding: 0.12em 0.35em; border-radius: 5px; }
+.doc-content pre { background: #1d1b26; color: #ece9f7; padding: 0.9em 1.1em; border-radius: 10px; overflow-x: auto; }
+.doc-content pre code { background: none; padding: 0; color: inherit; }
+.doc-content a { color: var(--brand); text-decoration: underline; text-underline-offset: 2px; }
+.doc-content hr { border: none; border-top: 1px solid var(--line); margin: 1.6em 0; }
+.doc-content p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--faint);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+@media (max-width: 640px) {
+  .doc-content { font-size: 15.5px; }
+  .doc-content h1 { font-size: 1.8em; }
+}
+
+/* Mini preview on dashboard cards */
+.doc-preview h1, .doc-preview h2, .doc-preview h3 { font-family: var(--font-fraunces), Georgia, serif; }
+
+/* ---------- Print / Save as PDF ---------- */
+/* The editor is "pageless" on screen; on paper the browser paginates onto A4 with page numbers. */
+@page {
+  size: A4;
+  margin: 18mm 16mm 20mm;
+  @bottom-center {
+    content: counter(page) " / " counter(pages);
+    font-size: 9pt;
+    color: #8a8794;
+  }
+}
+@media print {
+  html, body { background: #fff !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } /* keep highlights */
+  .doc-content { min-height: 0; font-size: 11.5pt; line-height: 1.6; }
+  .doc-content h1, .doc-content h2, .doc-content h3 { break-after: avoid; }
+  .doc-content li, .doc-content blockquote, .doc-content pre { break-inside: avoid; }
+  .doc-content p.is-editor-empty:first-child::before { content: none; }
+  nextjs-portal { display: none !important; } /* dev-only overlay */
+}
+
+/* ---------- Page-by-page (A4) layout on wide screens ---------- */
+.paged-doc {
+  width: 794px; /* A4 at 96 dpi */
+  padding: 72px 76px;
+  /* White A4 sheets (1123px tall) separated by 28px gaps; the shadow follows the sheets. */
+  background: repeating-linear-gradient(to bottom, #fff 0, #fff 1123px, transparent 1123px, transparent 1151px);
+  filter: drop-shadow(0 1px 1px rgb(23 22 28 / 0.07)) drop-shadow(0 8px 18px rgb(23 22 28 / 0.07));
+}
+.paged-doc .doc-content { min-height: 0; }
+.pm-page-break { margin: 0 !important; padding: 0 !important; border: 0 !important; user-select: none; pointer-events: none; }
+.page-number {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 11px;
+  color: var(--faint);
+  pointer-events: none;
+  user-select: none;
+}
+@media print {
+  .pm-page-break, .page-number { display: none !important; }
+  .paged-doc { width: auto; padding: 0; background: none; filter: none; min-height: 0 !important; }
 }
