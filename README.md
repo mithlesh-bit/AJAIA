@@ -2,7 +2,7 @@
 
 **Write together, beautifully.** Ajaia Docs is a lightweight collaborative document editor. You can create and format documents, import files, and share them by email or by link, as an **editor** or a **viewer**. Sign-in is passwordless, using a one-time code sent by email.
 
-**Live app:** _add Vercel URL here_ · **Walkthrough video:** see [`VIDEO_URL.txt`](VIDEO_URL.txt) · **API:** [`API.md`](API.md)
+**Live app:** https://ajaia-five.vercel.app · **Walkthrough video:** https://drive.google.com/file/d/1GDVDZDb5gC-3yw1IcUrkwDlH6PEgzwm1/view?usp=sharing · **API:** [`API.md`](API.md)
 
 ## Reviewing in 2 minutes
 
@@ -27,7 +27,7 @@ On the sign-in page, click **Alice**, **Bob** or **Carol** under "Reviewing? Use
 | **Sign-in** | Passwordless email OTP (6 digits, valid for 10 minutes, single use, 5 attempts). Signing up and logging in are the same flow, and the user is asked for their name on first sign-in. Emails are sent through Gmail SMTP using Nodemailer, with branded HTML templates and plain-text fallbacks. |
 | **Documents** | Create, rename (inline title), edit, delete (owner only), search, sort, and grid or list view. Each card shows a live preview of the content. |
 | **Editor** | Title / Heading / Subheading, bold, italic, underline, strikethrough, highlight, links, left/center/right alignment, bulleted and numbered lists, quotes, undo/redo, clear formatting, markdown shortcuts, word count. |
-| **Print / PDF** | The editor is *pageless* on screen (like the pageless mode in Docs). **Print / PDF** in the header, or `Ctrl+P`, lays the document out on **A4 pages** with margins, a title block and **page numbers (“2 / 12”)**. Choose “Save as PDF” to download it; the file is named after the document. |
+| **Pages & PDF** | On desktop the editor shows **A4 pages** with gaps and page numbers; a paragraph or list item that won't fit moves to the next page, and headings stay with the text under them. Phones are pageless (like Docs' mobile app). **PDF** in the header downloads an A4 PDF with real, selectable text and page numbers, named after the document (no print dialog). |
 | **Saving** | Autosaves about 0.8 s after you stop typing, with a live status ("Edited", "Saving…", "Saved 2m ago"). `Ctrl/Cmd+S` saves immediately, and you're warned before leaving with unsaved changes. If someone else saved in the meantime, you get a **409 conflict** message instead of silently overwriting their work. |
 | **File import** | **`.txt`, `.md`, `.docx` up to 2 MB** become new editable documents, keeping headings, emphasis and lists. Use the button or **drag and drop a file anywhere on the dashboard**. |
 | **Sharing** | Invite **any email** as Can edit or Can view. People without an account get an invite email, and an account is created when they first sign in (shown as "Invited" until then). You can change roles or remove people. **General access:** Restricted, or Anyone with the link (view or edit, sign-in required). The dashboard separates **Owned by me** from **Shared with me**. |
@@ -66,10 +66,14 @@ The app runs **with an empty `.env`**:
 ## Tests
 
 ```bash
-npm test            # 28 tests, about 10 s, against a real in-memory MongoDB
+npm test            # 28 unit/integration tests against a real in-memory MongoDB (~10 s)
+npm run smoke       # 52 API checks against a running server (add a URL to test the live app)
+npm run e2e         # 41 browser checks that click through the real UI in Chrome (dev server running)
 npm run typecheck
 npm run lint
 ```
+
+`npm run e2e` drives your installed Chrome with puppeteer-core (set `CHROME_PATH` if needed). It covers every toolbar button, links, the dropdowns, A4 page view, PDF download (and reads the PDF back), sharing, viewer and link access, import, search, sort, delete, the 404 page, and the 375 px mobile layout.
 
 | Suite | Covers |
 |---|---|
@@ -79,6 +83,10 @@ npm run lint
 | `tests/access.test.ts` | The pure role and permission rules, including link precedence |
 
 The first run downloads a MongoDB binary (about 100 MB) for `mongodb-memory-server`.
+
+## Performance
+
+The database is MongoDB Atlas in Mumbai (`ap-south-1`), so `vercel.json` pins the functions to Vercel's Mumbai region (`bom1`); before that, every query crossed to Washington and back (~1 s per request). The session token carries the user's id, name and email, so pages don't need a database call to know who is signed in. The dashboard is rendered with its data, and loading skeletons make every click respond immediately.
 
 ## Deploy (Vercel + MongoDB Atlas + Gmail, all free)
 

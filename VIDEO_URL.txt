@@ -1,1 +1,2 @@
-Walkthrough video: <paste Loom / YouTube (unlisted) link here>
+Walkthrough video: https://drive.google.com/file/d/1GDVDZDb5gC-3yw1IcUrkwDlH6PEgzwm1/view?usp=sharing
+Live app: https://ajaia-five.vercel.app

@@ -57,15 +57,16 @@ MongoDB (Mongoose)                         Nodemailer → Gmail SMTP
 | **No access returns 404, the wrong role returns 403** | Strangers can't probe document IDs. Viewers get a clear "view-only" message. | None worth noting. |
 | **Autosave pipeline** (debounce, one request in flight, edits merged, retry) | Feels like a modern editor. Edits made while a save is in flight are merged into the next save rather than dropped. | It sends the whole document on each save, which is fine at this scale. |
 | **Email templates as table layout with inline styles, plus a plain-text twin** | Email clients ignore modern CSS. User-controlled text (names, titles) is HTML-escaped, which is tested. | None worth noting. |
-| **Pageless editor + print stylesheet for pages** | True page-by-page layout (text flowing onto the next page as you type) means re-implementing layout inside the editor: big and risky. Docs itself offers a "Pageless" mode. On paper, the browser's print engine already paginates perfectly. An `@page` A4 rule with margin-box page numbers, a print-only title block, and `break-after: avoid` on headings produce a real paginated PDF with zero dependencies. | On screen you don't see page boundaries. |
+| **Visual A4 pagination via editor decorations** | No layout engine needed: after each change we measure every block (with our spacers hidden, so measurements are stable) and insert invisible spacer widgets so a block that would cross a page edge starts on the next sheet; headings move with their text. Stored HTML never changes. Phones stay pageless. | A single paragraph taller than a page still runs across the gap. |
+| **PDF built in the browser (pdfmake)** | Real, selectable text in one click, with no print dialog and no server-side Chrome (heavy on serverless). The library loads only when clicked. | The PDF uses Roboto, not the on-screen fonts. |
+| **Functions in the database's region; identity in the token** | Atlas is in Mumbai, so functions run in `bom1`. Each request was crossing the Atlantic per query (~1 s). The JWT carries id/name/email, so auth needs no DB call. | Renaming yourself re-issues the cookie. |
 | **Zero-setup local dev** | With no `MONGODB_URI`, the app uses in-memory MongoDB. With no Gmail credentials, emails are printed to the console. | Local data is lost when the server restarts. |
 | **Original visual design, fully responsive** | Warm paper palette, iris-to-coral brand, Fraunces serif for headings. It's inspired by document tools but not a copy. On mobile, dialogs become bottom sheets, the toolbar scrolls sideways, and a floating button handles creation. | None worth noting. |
 
 ## What I deliberately did not build
 
 - **Real-time co-editing and presence** (Yjs/CRDT over websockets). This needs a stateful server that serverless hosting doesn't provide. The 409 conflict detection is the honest stopgap.
-- Comments and suggestion mode, version history, Markdown/Word export (PDF is covered by print), images and attachments, folders, notifications other than invite emails, and admin or user management.
-- On-screen page boundaries (see "Pageless editor" above).
+- Comments and suggestion mode, version history, Markdown/Word export, images and attachments, folders, notifications other than invite emails, and admin or user management.
 
 ## What I'd build next (with 2–4 more hours)
 

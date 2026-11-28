@@ -2,8 +2,8 @@
 
 ## Links
 
-- **Live app:** _add Vercel URL here_
-- **Walkthrough video:** _add link here_ (also in `VIDEO_URL.txt`)
+- **Live app:** https://ajaia-five.vercel.app
+- **Walkthrough video:** https://drive.google.com/file/d/1GDVDZDb5gC-3yw1IcUrkwDlH6PEgzwm1/view?usp=sharing (also in `VIDEO_URL.txt`)
 - **Test accounts:** on the sign-in page, click **Alice**, **Bob** or **Carol** for one-click sign-in. Their emails are `alice@ajaia.test`, `bob@ajaia.test` and `carol@ajaia.test`, and their code is **`123456`**. Any real email address also works: a code is emailed to it.
 
 ## What's included
@@ -27,10 +27,10 @@
 - Create, rename, edit, delete, search and reopen documents. Formatting: headings, bold, italic, underline, strikethrough, highlight, links, alignment, lists and quotes. Autosave, plus a **409** when two people's saves conflict.
 - `.txt`, `.md` and `.docx` import, using a button or drag and drop (2 MB limit; supported types are listed in the UI).
 - Sharing by email to **anyone** (an invite email is sent, and the account is created on first sign-in), with **Can edit / Can view** roles, changing roles and revoking access. **Anyone with the link** (view or edit). Dashboard filters separate "Owned by me" from "Shared with me". Every rule is enforced on the server.
-- **Print / Save as PDF** (stretch: "Export to PDF"). The editor is pageless on screen; printing paginates onto A4 with page numbers, and the PDF is named after the document.
+- **A4 page-by-page view** on desktop (pageless on phones) and **one-click PDF download** (stretch: "Export to PDF") with real text and page numbers.
 - MongoDB persistence. Rate limiting on every sensitive endpoint. Fully responsive, original UI with no sideways scrolling down to 320 px.
-- `npm run smoke` runs 52 end-to-end API checks against a running server, local or deployed.
+- Automated checks: 28 unit/integration tests, 52 API smoke checks (`npm run smoke`), 41 browser end-to-end checks (`npm run e2e`).
 
-**Intentionally not built:** real-time co-editing and presence, comments, version history, Markdown/Word export, images and attachments, on-screen page boundaries. The reasons are in ARCHITECTURE.md.
+**Intentionally not built:** real-time co-editing and presence, comments, version history, Markdown/Word export, images and attachments. The reasons are in ARCHITECTURE.md.
 
 **Next 2–4 hours:** version history with restore, Markdown export, live presence, and Playwright end-to-end tests.
