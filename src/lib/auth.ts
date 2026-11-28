@@ -42,7 +42,25 @@ export async function requireUser(): Promise<CurrentUser> {
   return user;
 }
 
-/** Only allow same-site relative paths as post-login redirects (no open redirects). */
+/**
+ * Only allow same-site paths as post-login redirects (no open redirects). Parsing with URL
+ * normalizes the tricks browsers accept ("//evil", "/\evil", tabs/newlines inside "/%09/evil").
+ */
 export function safeNextPath(next: string | null | undefined): string {
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/";
+  if (!next || !next.startsWith("/") || /[\u0000-\u001f\\]/.test(decodeSafe(next))) return "/";
+  try {
+    const base = "http://same.invalid";
+    const url = new URL(next, base);
+    return url.origin === base ? `${url.pathname}${url.search}${url.hash}` : "/";
+  } catch {
+    return "/";
+  }
+}
+
+function decodeSafe(s: string) {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
 }

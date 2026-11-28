@@ -1,4 +1,5 @@
 import nodemailer, { type Transporter } from "nodemailer";
+import { rateLimit } from "./rateLimit";
 
 export interface Mail {
   to: string;
@@ -33,6 +34,8 @@ function getTransporter(): Transporter {
  * (dev/test only) so the app still works with zero setup.
  */
 export async function sendMail(mail: Mail): Promise<void> {
+  // Global daily budget across every kind of email (sign-in codes and invitations).
+  await rateLimit("mailGlobal", "all");
   if (!smtpConfigured()) {
     if (process.env.NODE_ENV === "production") {
       throw new Error("Email is not configured: set GMAIL_USER and GMAIL_APP_PASSWORD");

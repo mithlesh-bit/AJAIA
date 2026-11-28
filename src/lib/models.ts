@@ -20,6 +20,8 @@ const OtpSchema = new Schema(
     email: { type: String, required: true, unique: true, lowercase: true },
     codeHash: { type: String, required: true },
     attempts: { type: Number, default: 0 },
+    // When the current code was emailed (drives the resend cooldown).
+    sentAt: { type: Date, required: true },
     // TTL index: MongoDB deletes the row once it expires.
     expiresAt: { type: Date, required: true, index: { expires: 0 } },
   },

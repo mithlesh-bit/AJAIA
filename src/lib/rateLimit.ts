@@ -15,6 +15,10 @@ export const LIMITS = {
   importFile: { limit: 20, windowMs: 10 * 60_000, message: "Too many uploads" },
   writeDocument: { limit: 180, windowMs: 60_000, message: "Too many saves" },
   share: { limit: 30, windowMs: 10 * 60_000, message: "Too many sharing changes" },
+  // Email budget: protects the sending account's reputation and daily quota from abuse.
+  mailGlobal: { limit: 400, windowMs: 24 * 60 * 60_000, message: "The app's daily email limit has been reached" },
+  inviteEmailPerSender: { limit: 25, windowMs: 24 * 60 * 60_000, message: "Daily invitation email limit reached" },
+  inviteEmailPerRecipient: { limit: 3, windowMs: 24 * 60 * 60_000, message: "This person has received enough invitations today" },
 } as const;
 
 export type LimitName = keyof typeof LIMITS;
@@ -61,8 +65,24 @@ function formatWait(seconds: number): string {
   return `${minutes} minute${minutes === 1 ? "" : "s"}`;
 }
 
-/** Best-effort client IP behind Vercel / proxies. */
+/**
+ * Client IP for rate limiting. Prefers the headers Vercel sets itself (clients can't spoof them),
+ * and groups IPv6 addresses by /64, the block one subscriber controls, so rotating addresses
+ * inside it doesn't reset the limits.
+ */
 export function clientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || request.headers.get("x-real-ip") || "unknown";
+  const raw =
+    request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip")?.trim() ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "unknown";
+  return raw.includes(":") ? ipv6Prefix64(raw) : raw;
+}
+
+function ipv6Prefix64(ip: string): string {
+  const [head, tail = ""] = ip.split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const full = [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return `${full.slice(0, 4).map((h) => h.toLowerCase().replace(/^0+(?=.)/, "")).join(":")}::/64`;
 }

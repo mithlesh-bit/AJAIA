@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { canEdit } from "@/lib/access";
 import { ApiError, api, copyText, docUrl, timeAgo } from "@/lib/client";
+import { downloadDocumentDocx } from "@/lib/docx-export";
 import { downloadDocumentPdf } from "@/lib/pdf";
 import type { DocumentDetail, PublicUser } from "@/lib/documents";
 import { useHydrated, useMediaQuery } from "./hooks";
@@ -16,14 +17,17 @@ import { Icon } from "./Icon";
 import { PAGE, PAGED_QUERY, Pagination, pageStride } from "./pagination";
 import { ShareDialog } from "./ShareDialog";
 import { useToast } from "./Toast";
-import { AvatarStack, RoleBadge, Spinner, UserMenu } from "./ui";
-import { buttonClass } from "./styles";
+import { AvatarStack, Menu, MenuItem, RoleBadge, Spinner, UserMenu } from "./ui";
 import { Toolbar } from "./Toolbar";
 
 type SaveState = "saved" | "dirty" | "saving" | "error" | "conflict";
 type Patch = { title?: string; content?: string };
 
 const AUTOSAVE_MS = 800;
+
+/** Quiet round icon button for the editor header (text appears on wide screens). */
+const HEADER_ICON_BUTTON =
+  "inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-2 rounded-full border border-line bg-surface px-2.5 text-sm font-semibold text-ink-2 transition hover:border-line-strong hover:text-ink sm:h-10 sm:min-w-10 lg:px-4";
 
 export function DocumentEditor({ initialDoc, user }: { initialDoc: DocumentDetail; user: PublicUser }) {
   const toast = useToast();
@@ -165,20 +169,28 @@ export function DocumentEditor({ initialDoc, user }: { initialDoc: DocumentDetai
     };
   }, [pageTitle]);
 
-  /** Downloads a real A4 PDF (text, not an image) built in the browser. Ctrl+P printing also works. */
-  const [pdfBusy, setPdfBusy] = useState(false);
-  async function downloadPdf() {
-    setPdfBusy(true);
+  /**
+   * Downloads, built in the browser: a real A4 PDF (selectable text) or a Word .docx with native
+   * formatting. Ctrl+P printing also works via the print stylesheet.
+   */
+  const [exporting, setExporting] = useState<"pdf" | "docx" | null>(null);
+  async function download(format: "pdf" | "docx") {
+    setExporting(format);
     try {
       await flush();
-      const html = editor ? editor.getHTML() : doc.content;
-      await downloadDocumentPdf({ title: pageTitle, html, owner: doc.owner.name });
-      toast("PDF downloaded");
+      if (format === "pdf") {
+        const html = editor ? editor.getHTML() : doc.content;
+        await downloadDocumentPdf({ title: pageTitle, html, owner: doc.owner.name });
+      } else {
+        if (!editor) throw new Error("Editor not ready");
+        await downloadDocumentDocx({ title: pageTitle, json: editor.getJSON(), owner: doc.owner.name });
+      }
+      toast(format === "pdf" ? "PDF downloaded" : "Word document downloaded");
     } catch (err) {
       console.error(err);
-      toast("Couldn't create the PDF. Please try again.", "error");
+      toast(`Couldn't create the ${format === "pdf" ? "PDF" : "Word file"}. Please try again.`, "error");
     } finally {
-      setPdfBusy(false);
+      setExporting(null);
     }
   }
 
@@ -239,28 +251,44 @@ export function DocumentEditor({ initialDoc, user }: { initialDoc: DocumentDetai
           <div className="hidden sm:block">
             <AvatarStack users={people} size={30} />
           </div>
-          <button
-            onClick={downloadPdf}
-            disabled={pdfBusy}
-            title="Download as PDF"
-            aria-label="Download as PDF"
-            className={`${buttonClass("ghost")} shrink-0 rounded-full max-lg:w-10 max-lg:px-0`}
-          >
-            {pdfBusy ? <Spinner /> : <Icon name="download" size={18} />}
-            <span className="max-lg:hidden">PDF</span>
-          </button>
-          {doc.role === "owner" ? (
-            <button onClick={() => setShareOpen(true)} className={`${buttonClass("primary")} shrink-0 rounded-full max-sm:w-10 max-sm:px-0`}>
-              <Icon name={doc.linkAccess.enabled ? "globe" : "userPlus"} size={17} />
-              <span className="max-sm:hidden">Share</span>
-            </button>
-          ) : (
-            <button onClick={copyLink} className={`${buttonClass("secondary")} shrink-0 rounded-full max-sm:w-10 max-sm:px-0`} title="Copy link">
-              <Icon name="link" size={16} />
-              <span className="max-sm:hidden">Copy link</span>
-            </button>
-          )}
-          <UserMenu user={user} />
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <Menu
+              label="Download"
+              trigger={
+                <span className={HEADER_ICON_BUTTON} title="Download">
+                  {exporting ? <Spinner /> : <Icon name="download" size={18} />}
+                  <span className="hidden lg:inline">Download</span>
+                </span>
+              }
+            >
+              {(close) => (
+                <>
+                  <p className="px-3 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-wider text-faint">Download as</p>
+                  <MenuItem icon="file" onClick={() => (close(), download("pdf"))}>
+                    PDF document <span className="ml-auto pl-3 text-xs text-faint">.pdf</span>
+                  </MenuItem>
+                  <MenuItem icon="file" onClick={() => (close(), download("docx"))}>
+                    Word document <span className="ml-auto pl-3 text-xs text-faint">.docx</span>
+                  </MenuItem>
+                </>
+              )}
+            </Menu>
+            {doc.role === "owner" ? (
+              <button
+                onClick={() => setShareOpen(true)}
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-brand px-3.5 text-[13px] font-semibold text-white shadow-sm shadow-brand/25 transition hover:bg-brand-600 active:scale-[0.98] sm:h-10 sm:px-4 sm:text-sm"
+              >
+                <Icon name={doc.linkAccess.enabled ? "globe" : "userPlus"} size={16} />
+                Share
+              </button>
+            ) : (
+              <button onClick={copyLink} className={HEADER_ICON_BUTTON} title="Copy link" aria-label="Copy link">
+                <Icon name="link" size={17} />
+                <span className="hidden lg:inline">Copy link</span>
+              </button>
+            )}
+            <UserMenu user={user} />
+          </div>
         </div>
       </header>
 

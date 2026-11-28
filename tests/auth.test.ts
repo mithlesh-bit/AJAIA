@@ -5,6 +5,8 @@ import { devOutbox } from "@/lib/mailer";
 import { Otp, RateLimit, User } from "@/lib/models";
 import { OTP_MAX_ATTEMPTS, requestOtp, verifyOtp } from "@/lib/otp";
 import { LIMITS, rateLimit } from "@/lib/rateLimit";
+import { sendShareInvite } from "@/lib/invites";
+import { updateDisplayName } from "@/lib/profile";
 import { DEMO_OTP } from "@/lib/seed";
 import { status, setupTestDb } from "./helpers";
 
@@ -77,6 +79,44 @@ describe("email OTP sign-in", () => {
     expect(devOutbox.length).toBe(before);
     expect(await status(verifyOtp("bob@ajaia.test", "999999", freshIp()))).toBe(400);
     expect((await verifyOtp("bob@ajaia.test", DEMO_OTP, freshIp())).name).toBe("Bob Mehta");
+  });
+});
+
+describe("abuse resistance", () => {
+  it("parallel wrong guesses can't exceed the attempt limit", async () => {
+    const email = "burst@example.com";
+    await requestOtp(email, freshIp());
+    const real = lastCode(email)!;
+    const wrong = real === "000000" ? "111111" : "000000";
+    // 20 simultaneous guesses: only OTP_MAX_ATTEMPTS may ever be compared.
+    const results = await Promise.all(
+      Array.from({ length: 20 }, () => verifyOtp(email, wrong, freshIp()).then(() => "signed in", (e: Error) => e.message)),
+    );
+    expect(results.filter((m) => m.startsWith("Incorrect code")).length).toBeLessThanOrEqual(OTP_MAX_ATTEMPTS);
+    expect(results).not.toContain("signed in");
+    expect(await status(verifyOtp(email, real, freshIp()))).not.toBe(200); // code is burned
+  });
+
+  it("simultaneous code requests don't crash (one wins, the other waits)", async () => {
+    const results = await Promise.all([1, 2, 3].map(() => requestOtp("race@example.com", freshIp()).then(() => 200, (e) => e.status)));
+    expect(results.filter((s) => s === 200)).toHaveLength(1);
+    expect(results.filter((s) => s === 429)).toHaveLength(2);
+  });
+
+  it("demo accounts can't be renamed (no impersonation in invites)", async () => {
+    const bob = await User.findOne({ email: "bob@ajaia.test" }).lean();
+    expect(await status(updateDisplayName({ id: String(bob!._id), email: bob!.email }, "Google Security"))).toBe(403);
+  });
+
+  it("invitations: never from or to demo accounts, and capped per recipient", async () => {
+    const alice = { id: "a1", name: "Alice", email: "alice@ajaia.test" };
+    const real = { id: "r1", name: "Riya", email: "riya@example.com" };
+    const base = { docTitle: "Plan", role: "viewer" as const, url: "https://x.test/docs/1", isNewUser: true };
+    expect(await sendShareInvite({ ...base, sender: alice, to: "victim@example.com" })).toBe("skipped");
+    expect(await sendShareInvite({ ...base, sender: real, to: "bob@ajaia.test" })).toBe("skipped");
+    const sent = [];
+    for (let i = 0; i < 5; i++) sent.push(await sendShareInvite({ ...base, sender: real, to: "friend@example.com" }));
+    expect(sent).toEqual(["sent", "sent", "sent", "failed", "failed"]);
   });
 });
 

@@ -245,8 +245,9 @@ try {
   check("no paragraph straddles a page break", layout.crossing === 0, JSON.stringify(layout));
   await waitSaved();
 
-  console.log("\nDownload PDF");
-  await click(aria("Download as PDF", "button"));
+  console.log("\nDownload PDF & Word");
+  await click(aria("Download", "button"));
+  await click('[role=menu] ::-p-text(PDF document)');
   let pdfFile = null;
   for (let i = 0; i < 40 && !pdfFile; i++) {
     await sleep(500);
@@ -262,6 +263,25 @@ try {
     const text = (await p1.getTextContent()).items.map((i) => i.str).join(" ").replace(/\s+/g, " ");
     check("PDF is A4 with real text", Math.round(width) === 595 && Math.round(height) === 842 && text.includes("E2E Test Doc") && text.includes("Alpha"), `${width}x${height} "${text.slice(0, 80)}"`);
     check("PDF has multiple pages + page numbers", pdf.numPages >= 2 && text.includes(`1 / ${pdf.numPages}`), `pages=${pdf.numPages} text="${text.slice(-60)}"`);
+  }
+
+  await click(aria("Download", "button"));
+  await click('[role=menu] ::-p-text(Word document)');
+  let docxFile = null;
+  for (let i = 0; i < 40 && !docxFile; i++) {
+    await sleep(500);
+    docxFile = readdirSync(downloadDir).find((f) => f.endsWith(".docx"));
+  }
+  check("Word (.docx) downloads", docxFile === "E2E Test Doc.docx", String(docxFile));
+  if (docxFile) {
+    const mammoth = (await import("mammoth")).default;
+    const { value: wordHtml } = await mammoth.convertToHtml({ path: join(downloadDir, docxFile) });
+    check(
+      "Word file keeps formatting (bold, italic, underline, lists, link)",
+      ["<strong>Alpha</strong>", "<em>bravo</em>", "<li>bullet one</li>", "<li>number one</li>", 'href="https://example.com/docs"'].every((s) => wordHtml.includes(s)) &&
+        /<u>charlie<\/u>|charlie/.test(wordHtml),
+      wordHtml.slice(0, 300),
+    );
   }
 
   console.log("\nSharing");

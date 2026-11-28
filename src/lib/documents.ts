@@ -1,4 +1,4 @@
-import { isValidObjectId, Types } from "mongoose";
+import { isValidObjectId, Types, type ProjectionType } from "mongoose";
 import { canEdit, canManage, getAccess, type AccessVia, type Role, type ShareRole } from "./access";
 import { connectDb } from "./db";
 import { HttpError, badRequest, forbidden, notFound } from "./errors";
@@ -86,8 +86,12 @@ function toSummary(
   };
 }
 
+/** People who only have the link see names, not email addresses. */
+const withoutEmail = (u: PublicUser): PublicUser => ({ ...u, email: "" });
+
 async function toDetail(doc: DocumentRecord, access: { role: Role; via: AccessVia }): Promise<DocumentDetail> {
-  const users = await loadUsers([doc.owner, ...doc.shares.map((s) => s.user)]);
+  const loaded = await loadUsers([doc.owner, ...doc.shares.map((s) => s.user)]);
+  const users = access.via === "link" ? new Map([...loaded].map(([id, u]) => [id, withoutEmail(u)])) : loaded;
   return {
     ...toSummary(doc, access, users),
     content: doc.content,
@@ -121,16 +125,29 @@ async function loadOwned(userId: string, docId: string, action: string) {
   return loaded;
 }
 
+/** Dashboard lists load only what cards show: never full documents, at most LIST_LIMIT each. */
+const LIST_LIMIT = 200;
+const SUMMARY_FIELDS = {
+  title: 1,
+  owner: 1,
+  shares: 1,
+  linkAccess: 1,
+  updatedAt: 1,
+  // Just the start of the content, for the preview text (computed by MongoDB).
+  content: { $substrCP: ["$content", 0, 1500] },
+} as unknown as ProjectionType<DocumentRecord>; // aggregation expression: valid in find(), not in Mongoose's types
+
 export async function listDocuments(userId: string) {
   await connectDb();
   const uid = new Types.ObjectId(userId);
   const [owned, shared] = await Promise.all([
-    DocModel.find({ owner: uid }).sort({ updatedAt: -1 }).lean<DocumentRecord[]>(),
-    DocModel.find({
-      owner: { $ne: uid },
-      $or: [{ "shares.user": uid }, { linkVisitors: uid, "linkAccess.enabled": true }],
-    })
+    DocModel.find({ owner: uid }, SUMMARY_FIELDS).sort({ updatedAt: -1 }).limit(LIST_LIMIT).lean<DocumentRecord[]>(),
+    DocModel.find(
+      { owner: { $ne: uid }, $or: [{ "shares.user": uid }, { linkVisitors: uid, "linkAccess.enabled": true }] },
+      SUMMARY_FIELDS,
+    )
       .sort({ updatedAt: -1 })
+      .limit(LIST_LIMIT)
       .lean<DocumentRecord[]>(),
   ]);
   const users = await loadUsers([uid, ...shared.map((d) => d.owner)]);

@@ -136,6 +136,25 @@ describe("anyone with the link", () => {
     await updateDocument(carol, doc.id, { content: "<p>Carol edited</p>", version: 1 });
   });
 
+  it("link visitors see names but not collaborators' email addresses", async () => {
+    const doc = await createDocument(alice);
+    await shareDocument(alice, doc.id, { email: "bob@ajaia.test", role: "editor" });
+    await setLinkAccess(alice, doc.id, { enabled: true, role: "viewer" });
+    const seen = await getDocument(carol, doc.id);
+    expect(seen.owner).toMatchObject({ name: "Alice Sharma", email: "" });
+    expect(seen.shares.map((s) => s.user.email)).toEqual([""]);
+    // Direct collaborators still see each other.
+    expect((await getDocument(bob, doc.id)).owner.email).toBe("alice@ajaia.test");
+  });
+
+  it("dashboard lists don't load whole documents", async () => {
+    const doc = await createDocument(alice, { title: "Big" });
+    await updateDocument(alice, doc.id, { content: `<p>${"word ".repeat(20000)}</p>`, version: 1 });
+    const [summary] = (await listDocuments(alice)).owned;
+    expect(summary.preview.length).toBeLessThanOrEqual(220);
+    expect(summary).not.toHaveProperty("content");
+  });
+
   it("a direct share wins over the link role", async () => {
     const doc = await createDocument(alice);
     await setLinkAccess(alice, doc.id, { enabled: true, role: "viewer" });

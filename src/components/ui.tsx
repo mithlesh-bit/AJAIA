@@ -260,7 +260,16 @@ export function UserMenu({ user, placement, align }: { user: PublicUser; placeme
     router.refresh();
   }
   return (
-    <Menu label="Account menu" placement={placement} align={align} trigger={<Avatar user={user} size={34} />}>
+    <Menu
+      label="Account menu"
+      placement={placement}
+      align={align}
+      trigger={
+        <span className="rounded-full p-0.5 ring-1 ring-line transition hover:ring-line-strong">
+          <Avatar user={user} size={32} />
+        </span>
+      }
+    >
       {() => (
         <>
           <div className="flex items-center gap-3 px-3 py-2.5">

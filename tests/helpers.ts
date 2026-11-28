@@ -4,6 +4,7 @@ import { afterAll, beforeAll } from "vitest";
 import { connectDb } from "@/lib/db";
 import { HttpError } from "@/lib/errors";
 import { User } from "@/lib/models";
+import { ensureSeedUsers } from "@/lib/seed";
 
 /** Starts a throwaway MongoDB for the current test file and connects the app to it. */
 export function setupTestDb() {
@@ -11,7 +12,8 @@ export function setupTestDb() {
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create();
     process.env.MONGODB_URI = mongo.getUri();
-    await connectDb(); // also seeds the demo users
+    await connectDb();
+    await ensureSeedUsers(); // the app seeds in the background; tests need the users now
   });
   afterAll(async () => {
     await mongoose.disconnect();
